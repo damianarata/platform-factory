@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>platform-factory</title>
+<meta name="description" content="What platform engineering is, and how platform-factory turns one file per project into GitHub teams, repositories, AWS roles and CI/CD pipelines.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6fed'/%3E%3Cpath d='M8 22h16M8 16h16M8 10h10' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --surface-2: #f3f3f1;
+  --text: #1c1d1f;
+  --muted: #5e6166;
+  --border: #e3e3df;
+  --accent: #2f6fed;
+  --accent-soft: #e7eefd;
+  --ok: #1f8a4c;
+  --ok-soft: #e3f4ea;
+  --warn: #9a6a00;
+  --warn-soft: #fbf1d9;
+  --off: #8a8d92;
+  --off-soft: #efefed;
+  --code-bg: #f5f5f3;
+  --kw: #a3369b;
+  --str: #1f7a46;
+  --com: #8a8d92;
+  --radius: 12px;
+  --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111214;
+    --surface: #18191c;
+    --surface-2: #1f2024;
+    --text: #e8e8e6;
+    --muted: #a0a3a8;
+    --border: #2c2e33;
+    --accent: #6f9bff;
+    --accent-soft: #1b2643;
+    --ok: #5cc98a;
+    --ok-soft: #16301f;
+    --warn: #e2b54d;
+    --warn-soft: #34290f;
+    --off: #8a8d92;
+    --off-soft: #222327;
+    --code-bg: #1b1c20;
+    --kw: #e08ad8;
+    --str: #7fd3a0;
+    --com: #7d8086;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.65 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: var(--mono); font-size: .88em; background: var(--surface-2); padding: .1em .35em; border-radius: 5px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+header.top {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+.brand { font-family: var(--mono); font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 10px; }
+.brand:hover { text-decoration: none; }
+.logo { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; }
+nav.links { display: flex; gap: 22px; font-size: 14px; }
+nav.links a { color: var(--muted); }
+nav.links a:hover { color: var(--text); text-decoration: none; }
+.hero { padding: 88px 0 64px; }
+.eyebrow { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 16px; }
+h1 { font-size: clamp(34px, 5.4vw, 56px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 20px; max-width: 16ch; }
+.lede { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 62ch; margin: 0 0 32px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 15px; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+.btn:hover { text-decoration: none; border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+section { padding: 72px 0; border-top: 1px solid var(--border); }
+h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 14px; }
+h3 { font-size: 18px; margin: 0 0 8px; letter-spacing: -.01em; }
+.section-lede { color: var(--muted); max-width: 66ch; margin: 0 0 40px; font-size: 17px; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, 1fr); }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card .num { font-family: var(--mono); font-size: 12px; color: var(--accent); margin-bottom: 10px; display: block; }
+.pain h3::before { content: "✕"; color: #d0453a; font-weight: 700; margin-right: 8px; }
+.definition { font-size: clamp(19px, 2.3vw, 24px); line-height: 1.5; border-left: 3px solid var(--accent); padding: 4px 0 4px 22px; margin: 0 0 40px; max-width: 58ch; }
+.definition small { display: block; font-size: 14px; color: var(--muted); margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.table-wrap tr:last-child td { border-bottom: 0; }
+.planes { display: grid; gap: 12px; }
+.plane { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+.plane-name { font-weight: 600; font-size: 15px; padding: 6px 4px; }
+.plane-name span { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: center; }
+.chip { font-size: 13.5px; padding: 7px 12px; border-radius: 8px; border: 1px solid transparent; line-height: 1.3; }
+.chip b { font-weight: 600; }
+.chip em { font-style: normal; display: block; font-size: 12px; opacity: .85; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.chip.off { background: var(--off-soft); color: var(--off); border-color: var(--border); border-style: dashed; }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.off { background: transparent; border: 1.5px dashed var(--off); }
+.split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 32px; align-items: start; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; overflow-x: auto; font: 13.5px/1.6 var(--mono); }
+pre .k { color: var(--kw); }
+pre .s { color: var(--str); }
+pre .c { color: var(--com); }
+.file-tab { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+.yields { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.yields li { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px 12px 44px; position: relative; font-size: 15px; }
+.yields li::before { content: "→"; position: absolute; left: 16px; top: 11px; color: var(--accent); font-weight: 700; }
+.yields li span { color: var(--muted); display: block; font-size: 13.5px; }
+.flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; counter-reset: step; }
+.step { position: relative; padding: 0 10px; }
+.step .bubble { width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: var(--mono); font-weight: 700; display: grid; place-items: center; margin-bottom: 14px; position: relative; z-index: 1; border: 2px solid var(--bg); }
+.step:not(:last-child)::after { content: ""; position: absolute; top: 18px; left: 46px; right: -10px; height: 2px; background: var(--border); }
+.step h3 { font-size: 15.5px; }
+.step p { margin: 0; font-size: 14px; color: var(--muted); }
+.who { font-family: var(--mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; display: block; }
+.arch { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+.arch .name { font-family: var(--mono); font-weight: 600; font-size: 14.5px; margin-bottom: 6px; }
+.arch .meta { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+.arch .tag { display: inline-block; font-size: 11.5px; font-family: var(--mono); padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); margin-top: 10px; }
+.guard { display: flex; gap: 14px; }
+.guard .ico { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.guard .ico svg { width: 18px; height: 18px; }
+.own .card h3 { display: flex; align-items: center; gap: 10px; }
+.pill { font-family: var(--mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-weight: 500; }
+.own ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+.own ul li { margin: 4px 0; }
+.not li { margin: 8px 0; color: var(--muted); }
+.not li b { color: var(--text); }
+.steps-list { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.steps-list li { counter-increment: s; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 14px 56px; position: relative; font-size: 15px; }
+.steps-list li::before { content: counter(s); position: absolute; left: 16px; top: 13px; width: 26px; height: 26px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font: 700 13px/26px var(--mono); text-align: center; }
+.steps-list li span { color: var(--muted); display: block; font-size: 14px; }
+.doclinks { display: grid; gap: 10px; }
+.doclinks a { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; color: var(--text); }
+.doclinks a:hover { border-color: var(--accent); text-decoration: none; }
+.doclinks a span { display: block; color: var(--muted); font-size: 14px; }
+footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 920px) {
+  .g4 { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(2, 1fr); }
+  .split { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: repeat(3, 1fr); row-gap: 28px; }
+  .step:nth-child(3)::after { display: none; }
+  nav.links { display: none; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px; }
+  .g2, .g3, .g4 { grid-template-columns: 1fr; }
+  .plane { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: 1fr; row-gap: 20px; }
+  .step { padding: 0 0 0 52px; }
+  .step .bubble { position: absolute; left: 0; top: 0; }
+  .step::after { display: none; }
+  section { padding: 56px 0; }
+  .hero { padding: 56px 0 44px; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><span class="logo"><svg width="14" height="14" viewBox="0 0 32 32"><path d="M6 24h20M6 16h20M6 8h12" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg></span>platform-factory</a>
+    <nav class="links">
+      <a href="#platform-engineering">Platform engineering</a>
+      <a href="#where-it-fits">Where it fits</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#golden-paths">Golden paths</a>
+      <a href="#patterns">Patterns</a>
+      <a href="#roadmap">Where to start</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <p class="eyebrow">Platform engineering, GitHub-native</p>
+    <h1>One file per project. A paved road for every team.</h1>
+    <p class="lede">platform-factory is a template for an internal developer platform's control plane. A team declares its project, people, repositories and AWS accounts in a single <code>terraform.tfvars</code>. A reviewed pull request turns it into GitHub teams, repositories, rulesets, environments, AWS deployment roles and a release pipeline that is green on the first push.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/damianarata/platform-factory">View on GitHub</a>
+      <a class="btn" href="#platform-engineering">What is platform engineering?</a>
+      <a class="btn" href="#roadmap">Where to start</a>
+    </div>
+  </div>
+
+  <section id="platform-engineering">
+    <div class="wrap">
+      <p class="eyebrow">The concept</p>
+      <h2>What platform engineering is</h2>
+      <p class="definition">Platform engineering is building and running an <b>internal developer platform</b>: a self-service product, owned by a platform team, that gives application teams a paved way to create, ship and operate software without having to know every cloud, CI and security detail underneath.<small>The platform is treated as a product. Developers are its customers, and how fast they ship safely is how it is measured.</small></p>
+
+      <h3 style="margin-bottom:16px">The problem it solves</h3>
+      <div class="grid g4 pain" style="margin-bottom:48px">
+        <div class="card"><h3>Ticket queues</h3><p>A new service needs a repo, a team, cloud access and a pipeline. Each is a ticket to a different person, and the first deploy is weeks away.</p></div>
+        <div class="card"><h3>Copy-pasted pipelines</h3><p>Every repo carries its own slightly different workflow. Fixes and security updates have to be made hundreds of times, and never are.</p></div>
+        <div class="card"><h3>Long-lived keys</h3><p>Cloud credentials stored as CI secrets, shared across environments, rarely rotated. One leaked token can reach production.</p></div>
+        <div class="card"><h3>Cognitive load</h3><p>Product engineers spend their week on IAM, branch protection and YAML instead of the product they were hired to build.</p></div>
+      </div>
+
+      <h3 style="margin-bottom:16px">The principles</h3>
+      <div class="grid g3" style="margin-bottom:48px">
+        <div class="card"><span class="num">01</span><h3>Platform as a product</h3><p>A roadmap, users, documentation and feedback loops. Adoption is earned, not mandated.</p></div>
+        <div class="card"><span class="num">02</span><h3>Golden paths, not cages</h3><p>An opinionated, supported default for common workloads. Teams can leave the path, but the path is the easy way.</p></div>
+        <div class="card"><span class="num">03</span><h3>Self-service with guardrails</h3><p>Teams get what they need without waiting on anyone, inside limits that are enforced by the platform, not by review meetings.</p></div>
+        <div class="card"><span class="num">04</span><h3>Everything as code</h3><p>Teams, access, environments and pipelines live in version control, change through pull requests and leave an audit trail.</p></div>
+        <div class="card"><span class="num">05</span><h3>Secure by default</h3><p>Short-lived identity, least privilege and approval gates come with every repository instead of being bolted on later.</p></div>
+        <div class="card"><span class="num">06</span><h3>Fix once, ship everywhere</h3><p>Shared building blocks are versioned centrally, so one improvement reaches every team on the next release.</p></div>
+      </div>
+
+      <h3 style="margin-bottom:16px">How it relates to DevOps and SRE</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Discipline</th><th>Core idea</th><th>Typical output</th></tr></thead>
+          <tbody>
+            <tr><td><b>DevOps</b></td><td>A culture: the team that builds a service also runs it, with fast feedback between the two.</td><td>Practices, shared ownership, automation inside each team</td></tr>
+            <tr><td><b>SRE</b></td><td>Run production with software engineering: reliability targets, error budgets, toil reduction.</td><td>SLOs, incident response, capacity and reliability work</td></tr>
+            <tr><td><b>Platform engineering</b></td><td>Make "you build it, you run it" scale by giving every team the same paved road.</td><td>An internal developer platform consumed as self-service</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="where-it-fits">
+    <div class="wrap">
+      <p class="eyebrow">Positioning</p>
+      <h2>Where platform-factory fits in an internal developer platform</h2>
+      <p class="section-lede">A complete platform is usually described in planes, from the developer's interface down to the runtime. platform-factory is deliberately the <b>control plane and delivery plane</b>: it decides who owns what, who can deploy where and how code reaches each environment. The runtime stays with the teams, built from a scaffold the factory hands them.</p>
+
+      <div class="legend">
+        <span><i class="dot ok"></i>Provided by the factory</span>
+        <span><i class="dot warn"></i>Scaffolded, then owned by the team</span>
+        <span><i class="dot off"></i>Out of scope, plugs in alongside</span>
+      </div>
+
+      <div class="planes">
+        <div class="plane">
+          <div class="plane-name">Developer control plane<span>How teams ask for things</span></div>
+          <div class="chips">
+            <div class="chip ok"><b>Project definition</b><em>one terraform.tfvars per project</em></div>
+            <div class="chip ok"><b>Pull request as the interface</b><em>plan comment, review, merge</em></div>
+            <div class="chip ok"><b>Teams and repositories</b><em>GitHub teams, repos, custom properties</em></div>
+            <div class="chip off"><b>Developer portal</b><em>e.g. Backstage, on top of the same files</em></div>
+          </div>
+        </div>
+        <div class="plane">
+          <div class="plane-name">Integration and delivery<span>How code reaches environments</span></div>
+          <div class="chips">
+            <div class="chip ok"><b>Platform orchestrator</b><em>OpenTofu run by GitHub Actions</em></div>
+            <div class="chip ok"><b>CI per archetype</b><em>build, test, security scan</em></div>
+            <div class="chip ok"><b>Registry</b><em>ECR per environment, GitHub Packages</em></div>
+            <div class="chip ok"><b>CD with promotion</b><em>dev → uat → prd, same artifact</em></div>
+            <div class="chip ok"><b>Reusable workflow library</b><em>versioned, shared by every repo</em></div>
+          </div>
+        </div>
+        <div class="plane">
+          <div class="plane-name">Security<span>Identity, access and policy</span></div>
+          <div class="chips">
+            <div class="chip ok"><b>GitHub OIDC to AWS</b><em>no stored cloud keys</em></div>
+            <div class="chip ok"><b>Environment-scoped roles</b><em>dev jobs cannot reach prd</em></div>
+            <div class="chip ok"><b>Rulesets and approvals</b><em>branch, tag and environment gates</em></div>
+            <div class="chip ok"><b>Plan policies</b><em>contract checks, Conftest</em></div>
+            <div class="chip off"><b>Runtime secrets</b><em>your secrets manager of choice</em></div>
+          </div>
+        </div>
+        <div class="plane">
+          <div class="plane-name">Resource plane<span>What actually runs</span></div>
+          <div class="chips">
+            <div class="chip warn"><b>infrastructure/ root</b><em>OpenTofu, applied before each deploy</em></div>
+            <div class="chip warn"><b>ECS, Lambda, S3 + CloudFront</b><em>created by the team, targeted by the pipeline</em></div>
+            <div class="chip warn"><b>Application code</b><em>buildable, tested starter per archetype</em></div>
+            <div class="chip off"><b>Shared networking, landing zone</b><em>account vending, VPCs</em></div>
+          </div>
+        </div>
+        <div class="plane">
+          <div class="plane-name">Monitoring<span>Knowing it works</span></div>
+          <div class="chips">
+            <div class="chip ok"><b>Drift detection</b><em>scheduled plan, opens an issue</em></div>
+            <div class="chip off"><b>Logs, metrics, traces, alerting</b><em>your observability stack</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how-it-works">
+    <div class="wrap">
+      <p class="eyebrow">The interface</p>
+      <h2>A project is one file, and a change is a pull request</h2>
+      <p class="section-lede">Application teams never click through GitHub settings or the AWS console to get started. They describe what they need; the factory works out the rest and shows the full plan before anything changes.</p>
+
+      <div class="split" style="margin-bottom:56px">
+        <div>
+          <div class="file-tab">projects/payments/terraform.tfvars</div>
+<pre><span class="k">project</span> = {
+  name          = <span class="s">"payments"</span>
+  approver_team = <span class="s">"release-approvers"</span>
+}
+
+<span class="k">aws_accounts</span> = {
+  dev = <span class="s">"111111111111"</span>
+  uat = <span class="s">"222222222222"</span>
+  prd = <span class="s">"333333333333"</span>
+}
+
+<span class="k">teams</span> = {
+  core = { maintainers = [<span class="s">"octocat"</span>] }
+}
+
+<span class="k">repos</span> = {
+  payments-api = {
+    archetype  = <span class="s">"java-service"</span>
+    owner_team = <span class="s">"core"</span>
+    with       = { java_version = <span class="s">"21"</span> }
+  }
+}</pre>
+        </div>
+        <ul class="yields">
+          <li><b>GitHub team <code>payments-core</code></b><span>Under a parent team named after the project, so the org tree mirrors its projects.</span></li>
+          <li><b>Repository <code>payments-api</code></b><span>Custom properties, topics, team access, CODEOWNERS and branch rulesets.</span></li>
+          <li><b>Environments dev, uat, prd</b><span>Reviewers, wait timers and deployment policies from the environment profile.</span></li>
+          <li><b>AWS roles per environment</b><span><code>gh-payments-api-&lt;env&gt;</code> for releases and a read-only <code>-plan</code> role for pull requests, trusted through OIDC.</span></li>
+          <li><b>ECR repository in each account</b><span>With push access for that environment's role only.</span></li>
+          <li><b>Spring Boot starter and pipelines</b><span>Source, Dockerfile, <code>infrastructure/</code>, pull request and release workflows.</span></li>
+        </ul>
+      </div>
+
+      <h3 style="margin-bottom:20px">From pull request to first release</h3>
+      <div class="flow">
+        <div class="step"><div class="bubble">1</div><span class="who">App team</span><h3>Edit the file</h3><p>Add a project, a repo or a teammate in <code>projects/&lt;name&gt;/</code>.</p></div>
+        <div class="step"><div class="bubble">2</div><span class="who">Factory</span><h3>Plan and check</h3><p>Contract checks, an OpenTofu plan per target and policies on the plan JSON, posted as a comment.</p></div>
+        <div class="step"><div class="bubble">3</div><span class="who">Platform team</span><h3>Review and merge</h3><p>The diff is the request. Destructive plans need an explicit <code>allow-destroy</code> label.</p></div>
+        <div class="step"><div class="bubble">4</div><span class="who">Factory</span><h3>Apply</h3><p>Behind the approved <code>factory</code> environment, with its own state per project.</p></div>
+        <div class="step"><div class="bubble">5</div><span class="who">Factory</span><h3>Seed the repo</h3><p>Scaffold once, then managed workflows and CODEOWNERS on every apply.</p></div>
+        <div class="step"><div class="bubble">6</div><span class="who">App team</span><h3>Ship</h3><p>The first push runs the repo's own pipeline: build, publish, infra and deploy per environment.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="golden-paths">
+    <div class="wrap">
+      <p class="eyebrow">Golden paths</p>
+      <h2>Archetypes are the paved roads</h2>
+      <p class="section-lede">Each archetype is a folder with a manifest and a starter. It picks the build, the artifact, the deployment target and the branching model. Repos can override only the inputs the archetype exposes, and adding a new archetype needs no HCL.</p>
+      <div class="grid g4">
+        <div class="arch"><div class="name">java-service</div><div class="meta">Temurin 21, Gradle or Maven, JaCoCo. Container image to ECS Fargate.</div><span class="tag">service</span></div>
+        <div class="arch"><div class="name">java-lambda</div><div class="meta">Temurin 21. Zip to a Lambda version and alias.</div><span class="tag">function</span></div>
+        <div class="arch"><div class="name">java-library</div><div class="meta">Gradle or Maven. Published to GitHub Packages on <code>v*</code> tags.</div><span class="tag">library</span></div>
+        <div class="arch"><div class="name">dotnet-service</div><div class="meta">.NET 8, xUnit, coverlet. Container image to ECS Fargate.</div><span class="tag">service</span></div>
+        <div class="arch"><div class="name">dotnet-lambda</div><div class="meta">.NET 8, xUnit. Zip to a Lambda version and alias.</div><span class="tag">function</span></div>
+        <div class="arch"><div class="name">node-service</div><div class="meta">Node 22, TypeScript, Vitest. Container image to ECS Fargate.</div><span class="tag">service</span></div>
+        <div class="arch"><div class="name">python-lambda</div><div class="meta">Python 3.12, uv, ruff, pytest. Zip to Lambda.</div><span class="tag">function</span></div>
+        <div class="arch"><div class="name">go-service</div><div class="meta">Go 1.23, vet, race tests. Distroless image to ECS Fargate.</div><span class="tag">service</span></div>
+        <div class="arch"><div class="name">spa-static</div><div class="meta">Node 22, Vite, Vitest. Built per environment to S3 and CloudFront.</div><span class="tag">frontend</span></div>
+        <div class="arch"><div class="name">container-image</div><div class="meta">Hadolint and Docker. Image pushed to ECR in each environment.</div><span class="tag">image</span></div>
+        <div class="arch"><div class="name">iac-only</div><div class="meta">OpenTofu plan per environment on PRs, apply per environment on release.</div><span class="tag">infrastructure</span></div>
+        <div class="arch" style="border-style:dashed"><div class="name">your-archetype</div><div class="meta">A manifest plus a <code>scaffold/</code> folder. Reuse library workflows or add one.</div><span class="tag">extend</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="guardrails">
+    <div class="wrap">
+      <p class="eyebrow">Guardrails</p>
+      <h2>Safe by construction, not by review meeting</h2>
+      <p class="section-lede">Self-service only works when the dangerous paths are closed off. The factory enforces its limits in identity, in the plan and in GitHub itself.</p>
+      <div class="grid g2">
+        <div class="card guard"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><h3>No long-lived cloud secrets</h3><p>Every pipeline reaches AWS through GitHub OIDC. The only stored secret is the factory's GitHub App key.</p></div></div>
+        <div class="card guard"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><div><h3>One role per repo and environment</h3><p>The release role trusts exactly one GitHub environment, so a dev job cannot assume the prd role and a pull request cannot assume any apply role.</p></div></div>
+        <div class="card guard"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></div><div><h3>Contract checks before the plan</h3><p>Unknown archetypes, teams, environments, profiles or inputs, and role names over 64 characters, fail the plan before anything is touched.</p></div></div>
+        <div class="card guard"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div><div><h3>Deletions need intent</h3><p>Conftest blocks more than five deletions, or deleting a repo, team or ECR repository, unless the PR carries <code>allow-destroy</code>. Repos are archived, never deleted.</p></div></div>
+        <div class="card guard"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><div><h3>Approval gates per environment</h3><p>Environment profiles set reviewers, wait timers and self-review rules. Default: none in dev, owner in uat, approvers in prd.</p></div></div>
+        <div class="card guard"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div><div><h3>Drift is reported</h3><p>A scheduled plan of every target opens or updates a <code>drift</code> issue when reality no longer matches the code.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ownership">
+    <div class="wrap">
+      <p class="eyebrow">Ownership</p>
+      <h2>Who owns what after the first apply</h2>
+      <p class="section-lede">A golden path has to stay maintained without taking autonomy away. The factory draws a clear line between files it keeps in sync and files the team owns from day one.</p>
+      <div class="grid g3 own">
+        <div class="card"><h3>Managed <span class="pill">platform</span></h3><p>Rewritten on every apply. Manual edits are reverted.</p><ul><li><code>pull-request.yml</code></li><li><code>release.yml</code></li><li><code>CODEOWNERS</code></li><li>Rulesets, environments, variables</li></ul></div>
+        <div class="card"><h3>Scaffold <span class="pill">team</span></h3><p>Written once into a new repository, then fully owned by the team.</p><ul><li>Application source and tests</li><li><code>Dockerfile</code></li><li><code>infrastructure/</code> OpenTofu root</li><li><code>README.md</code></li></ul></div>
+        <div class="card"><h3>Library <span class="pill">platform, versioned</span></h3><p>Reusable workflows in <code>platform-workflows</code>, called by a pinned ref.</p><ul><li>Build: Java, .NET, Node, Python, Go</li><li>Deploy: ECS, Lambda, SPA</li><li>Publish, security scan, OpenTofu</li><li>Move <code>v1</code> to ship a fix everywhere</li></ul></div>
+      </div>
+
+      <div class="split" style="margin-top:48px">
+        <div>
+          <h3>What it is not</h3>
+          <ul class="not">
+            <li><b>Not a runtime platform.</b> It creates pipelines and permissions, not clusters, functions or buckets. Teams declare those in <code>infrastructure/</code>, and deploy steps are skipped with a notice until they exist, so the first release is still green.</li>
+            <li><b>Not a portal.</b> The interface is a file and a pull request. A developer portal can read and write the same files later.</li>
+            <li><b>Not a landing zone.</b> AWS accounts are an input. Account vending and shared networking live elsewhere.</li>
+            <li><b>Not an observability stack.</b> It reports drift; logs, metrics and alerts belong to your monitoring tools.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Why this shape</h3>
+          <ul class="not">
+            <li><b>GitHub-native.</b> Teams, rulesets, environments and Actions are already where developers work. No extra system to run.</li>
+            <li><b>One state per project.</b> A mistake in one project cannot touch another, and plans stay small and readable.</li>
+            <li><b>Template, not a service.</b> Each organization creates its own instance and keeps its configuration there, while the engine can still evolve upstream.</li>
+            <li><b>Boring tools.</b> OpenTofu, GitHub Actions, OIDC and Conftest. Nothing proprietary to learn or license.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="patterns">
+    <div class="wrap">
+      <p class="eyebrow">Design patterns</p>
+      <h2>Ideas worth copying, even if you never use this repo</h2>
+      <p class="section-lede">The factory is small because a handful of patterns do most of the work. They come from running a control plane like this in production, and they apply to any platform, whatever the tooling.</p>
+      <div class="grid g3">
+        <div class="card"><span class="num">01</span><h3>The input file is a schema</h3><p>One typed variable with optional fields, defaults and validations. It is the contract with every team, and it fails fast with a clear message instead of halfway through an apply.</p></div>
+        <div class="card"><span class="num">02</span><h3>Profiles, not repeated config</h3><p>Teams pick a name such as <code>strict</code> or <code>read-only</code>. The platform team owns what the name means and can tighten it for everyone in one change.</p></div>
+        <div class="card"><span class="num">03</span><h3>One state per project</h3><p>The same code runs once per project with its own state. Blast radius stays inside one project and plans stay small enough to actually read.</p></div>
+        <div class="card"><span class="num">04</span><h3>Archetypes as data</h3><p>A workload type is a manifest plus files, not another copy of a module. The engine stays generic; adding a golden path is a pull request with no HCL.</p></div>
+        <div class="card"><span class="num">05</span><h3>Explicit ownership per file</h3><p>Managed, scaffold or library. Every file the platform writes says who owns it, so central fixes never fight with team changes.</p></div>
+        <div class="card"><span class="num">06</span><h3>The platform runs on itself</h3><p>The factory is delivered with the same pull request, plan, approval and drift loop it gives everyone else. Only a minimal bootstrap sits outside.</p></div>
+      </div>
+
+      <h3 style="margin:48px 0 16px">Mistakes this design avoids</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Common trap</th><th>Why it hurts</th><th>What the factory does instead</th></tr></thead>
+          <tbody>
+            <tr><td><b>One giant module</b></td><td>Thousands of lines, near-identical blocks per workload type, nobody dares to change it.</td><td>Archetype manifests feeding one generic engine.</td></tr>
+            <tr><td><b>Initial commit via scripts</b></td><td>A <code>local-exec</code> git push with a personal token fails silently and leaves empty repos.</td><td>Files written through the provider's API by a GitHub App.</td></tr>
+            <tr><td><b>Bootstrap with local state</b></td><td>The one root that creates everything else drifts or gets lost.</td><td>Bootstrap migrates its own state into the bucket it creates.</td></tr>
+            <tr><td><b>Long-lived cloud keys in CI</b></td><td>Shared across environments, rarely rotated, one leak reaches production.</td><td>OIDC roles scoped to one repository and one environment.</td></tr>
+            <tr><td><b>Users listed by email</b></td><td>Noisy pull requests; one unresolved user breaks the whole plan.</td><td>GitHub usernames, or teams linked to identity provider groups.</td></tr>
+            <tr><td><b>Approvals in pipeline YAML</b></td><td>Anyone who can edit the YAML can remove the gate.</td><td>Gates live on GitHub environments, set by profiles.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap">
+      <p class="eyebrow">Where to start</p>
+      <h2>Start with a thinnest viable platform</h2>
+      <p class="section-lede">Most platform efforts fail by trying to build a portal, a runtime and a service catalog at once. Start with the smallest thing that removes the most waiting, prove it with one team, then grow. This repo is meant to be that first step.</p>
+      <div class="grid g4">
+        <div class="card"><span class="num">Stage 0</span><h3>Listen</h3><p>Ask teams what they wait for. Time from "new service" to first production deploy is usually the clearest number to move.</p></div>
+        <div class="card"><span class="num">Stage 1</span><h3>Pave one road</h3><p>One source control, one CI, one cloud, one or two archetypes. Repos, teams, environments and OIDC from day one. <b>This template covers this stage.</b></p></div>
+        <div class="card"><span class="num">Stage 2</span><h3>Onboard and measure</h3><p>Move a pilot team onto it, then the next. Track lead time, change failure rate and how often teams leave the path, and why.</p></div>
+        <div class="card"><span class="num">Stage 3</span><h3>Grow on demand</h3><p>Add archetypes, profiles, a portal, shared runtime modules or observability defaults only when teams ask for them.</p></div>
+      </div>
+
+      <div class="split" style="margin-top:40px">
+        <div>
+          <h3>Questions to answer before writing code</h3>
+          <ul class="not">
+            <li><b>Who are the first users?</b> Pick one team that feels the pain and will give honest feedback.</li>
+            <li><b>What is the interface?</b> A file and a pull request is the cheapest one to build and audit. A portal can come later.</li>
+            <li><b>What is non-negotiable?</b> Branch protection, approvals in production, no stored cloud keys. Bake those in, make the rest a profile.</li>
+            <li><b>Where does the platform stop?</b> Write down what teams own. A platform that owns everything becomes a ticket queue again.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Related tools to compare</h3>
+          <ul class="not">
+            <li><b>GitHub safe-settings</b>: repository settings as code, without cloud identity or pipelines.</li>
+            <li><b>Backstage Software Templates</b>: a portal that scaffolds repos; pairs well with a control plane like this one.</li>
+            <li><b>Port, Cortex</b>: commercial developer portals and service catalogs.</li>
+            <li><b>terraform-provider-github</b>: the building block underneath; the factory is an opinionated layer on top.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="get-started">
+    <div class="wrap">
+      <p class="eyebrow">Get started</p>
+      <h2>From template to first project</h2>
+      <p style="margin:0 0 14px"><a class="btn primary" href="https://github.com/damianarata/platform-factory/generate">Use this template</a></p>
+      <p class="section-lede">Everything except the last step happens once per instance. Requirements: OpenTofu 1.9 or later, a GitHub organization and one or more AWS accounts.</p>
+      <div class="split">
+        <ol class="steps-list">
+          <li><b>Create the instance repository</b><span>From this template, inside the organization the factory will manage.</span></li>
+          <li><b>Create the factory GitHub App</b><span>Organization-owned, no webhook, installed on all repositories.</span></li>
+          <li><b>Bootstrap every AWS account</b><span>OIDC provider, state bucket, and the factory plan and apply roles.</span></li>
+          <li><b>Configure the instance</b><span>Repository variables, the App key secret and a <code>factory</code> environment with reviewers.</span></li>
+          <li><b>Apply the platform</b><span>Org custom properties, the default branch ruleset and <code>platform-workflows</code>.</span></li>
+          <li><b>Add a project</b><span>Copy the sample <code>terraform.tfvars</code>, open a pull request, merge.</span></li>
+        </ol>
+        <div class="doclinks">
+          <a href="https://github.com/damianarata/platform-factory/blob/main/docs/getting-started.md"><b>Getting started</b><span>The full setup, step by step.</span></a>
+          <a href="https://github.com/damianarata/platform-factory/blob/main/docs/architecture.md"><b>Architecture</b><span>Roots, state, credentials and trust boundaries.</span></a>
+          <a href="https://github.com/damianarata/platform-factory/blob/main/docs/configuration.md"><b>Configuration reference</b><span>Settings, project files, profiles and validation rules.</span></a>
+          <a href="https://github.com/damianarata/platform-factory/blob/main/docs/archetypes.md"><b>Archetypes</b><span>The manifest format and how to add one.</span></a>
+          <a href="https://github.com/damianarata/platform-factory/blob/main/docs/delivery.md"><b>Delivery</b><span>Generated workflows, promotion and deployment conventions.</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>platform-factory · MIT License</span>
+    <a href="https://github.com/damianarata/platform-factory">github.com/damianarata/platform-factory</a>
+  </div>
+</footer>
+
+</body>
+</html>
