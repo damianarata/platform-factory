@@ -1,0 +1,68 @@
+name: deploy-lambda
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      function_name:
+        type: string
+        default: ""
+      alias:
+        type: string
+        default: live
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version }}
+      FUNCTION: ${{ inputs.function_name || vars.LAMBDA_FUNCTION_NAME }}
+      ALIAS: ${{ inputs.alias }}
+    steps:
+      - id: check
+        run: |
+          if [ -z "$FUNCTION" ]; then
+            echo "::notice::LAMBDA_FUNCTION_NAME is not set for this environment; deployment skipped"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/artifact
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Deploy
+        run: |
+          package=$(find "$RUNNER_TEMP/artifact" -maxdepth 1 -type f \( -name '*.zip' -o -name '*.jar' \) | head -n 1)
+          aws lambda update-function-code --function-name "$FUNCTION" --zip-file "fileb://$package" > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+          published=$(aws lambda publish-version --function-name "$FUNCTION" --description "$VERSION" --query Version --output text)
+          if aws lambda get-alias --function-name "$FUNCTION" --name "$ALIAS" > /dev/null 2>&1; then
+            aws lambda update-alias --function-name "$FUNCTION" --name "$ALIAS" --function-version "$published" > /dev/null
+          else
+            aws lambda create-alias --function-name "$FUNCTION" --name "$ALIAS" --function-version "$published" > /dev/null
+          fi
+          echo "Deployed $FUNCTION version $published ($VERSION) as $ALIAS" >> "$GITHUB_STEP_SUMMARY"

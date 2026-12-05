@@ -1,0 +1,61 @@
+name: tofu-apply
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      working_directory:
+        type: string
+        default: infrastructure
+      tofu_version:
+        type: string
+        default: 1.10.6
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: tofu-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      WORKING_DIRECTORY: ${{ inputs.working_directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ inputs.tofu_version }}
+          tofu_wrapper: false
+
+      - name: Init
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          KEY: ${{ vars.TF_STATE_KEY }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          tofu -chdir="$WORKING_DIRECTORY" init -input=false \
+            -backend-config="bucket=$BUCKET" \
+            -backend-config="key=$KEY" \
+            -backend-config="region=$REGION" \
+            -backend-config="use_lockfile=true"
+
+      - name: Apply
+        run: |
+          args=(-input=false -auto-approve -no-color -var "environment=$ENVIRONMENT")
+          if [ -f "$WORKING_DIRECTORY/environments/$ENVIRONMENT.tfvars" ]; then
+            args+=(-var-file="environments/$ENVIRONMENT.tfvars")
+          fi
+          tofu -chdir="$WORKING_DIRECTORY" apply "${args[@]}"

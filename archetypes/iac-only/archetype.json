@@ -1,0 +1,9 @@
+{
+  "description": "OpenTofu-only repository planned on pull requests and applied per environment",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": false,
+  "build": null,
+  "deploy": null,
+  "publish": null
+}

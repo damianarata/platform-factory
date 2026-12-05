@@ -1,0 +1,26 @@
+# ${repo}
+
+${description}
+
+| | |
+| --- | --- |
+| Project | `${project}` |
+| Archetype | `${archetype}` |
+| Owner | `@${owner}/${owner_team_slug}` |
+| Branching | `${branching}` |
+%{ if length(environments) > 0 ~}
+| Environments | ${join(" → ", environments)} |
+%{ endif ~}
+
+## Delivery
+
+- `.github/workflows/pull-request.yml` runs the security scan, the build%{ if has_infra } and an OpenTofu plan per environment%{ endif } on every pull request.
+- `.github/workflows/release.yml` %{ if branching == "tag-release" }runs on `v*` tags%{ else }runs on every merge to `${default_branch}`%{ endif } and promotes through each environment in order.
+
+Both workflows and `.github/CODEOWNERS` are managed by platform-factory and are overwritten on its next apply. Everything else in this repository belongs to the team.
+%{ if has_infra ~}
+
+## Infrastructure
+
+`infrastructure/` is an OpenTofu root. Its state lives in the environment account and every run receives `-var environment=<name>`. Add `infrastructure/environments/<name>.tfvars` for per-environment values.
+%{ endif ~}

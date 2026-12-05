@@ -1,0 +1,74 @@
+name: release
+
+on:
+  push:
+%{ if branching == "tag-release" ~}
+    tags: ["v*"]
+%{ else ~}
+    branches: [${default_branch}]
+%{ endif ~}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+  pull-requests: read
+
+concurrency:
+  group: release-$${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+%{ if build != null ~}
+  build:
+    uses: ${owner}/${workflows_repo}/.github/workflows/${build.workflow}.yml@${workflows_ref}
+%{ if length(build.inputs) > 0 ~}
+    with:
+%{ for k, v in build.inputs ~}
+      ${k}: "${v}"
+%{ endfor ~}
+%{ endif ~}
+%{ endif ~}
+%{ if publish != null ~}
+
+  publish:
+%{ if build != null ~}
+    needs: [build]
+%{ endif ~}
+    uses: ${owner}/${workflows_repo}/.github/workflows/${publish.workflow}.yml@${workflows_ref}
+%{ if length(publish.inputs) > 0 ~}
+    with:
+%{ for k, v in publish.inputs ~}
+      ${k}: "${v}"
+%{ endfor ~}
+%{ endif ~}
+%{ endif ~}
+%{ for stage in stages ~}
+%{ if has_infra ~}
+
+  infra-${stage.name}:
+%{ if length(stage.infra_needs) > 0 ~}
+    needs: ${jsonencode(stage.infra_needs)}
+%{ endif ~}
+    uses: ${owner}/${workflows_repo}/.github/workflows/tofu-apply.yml@${workflows_ref}
+    with:
+      environment: ${stage.name}
+%{ endif ~}
+%{ if deploy != null ~}
+
+  deploy-${stage.name}:
+%{ if length(stage.deploy_needs) > 0 ~}
+    needs: ${jsonencode(stage.deploy_needs)}
+%{ endif ~}
+    uses: ${owner}/${workflows_repo}/.github/workflows/${deploy.workflow}.yml@${workflows_ref}
+    with:
+      environment: ${stage.name}
+%{ if build != null ~}
+      version: $${{ needs.build.outputs.version }}
+%{ endif ~}
+%{ for k, v in deploy.inputs ~}
+      ${k}: "${v}"
+%{ endfor ~}
+%{ endif ~}
+%{ endfor ~}

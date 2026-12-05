@@ -1,0 +1,15 @@
+{
+  "description": "React + Vite single-page app built per environment and served from S3 + CloudFront",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": false,
+  "build": {
+    "workflow": "build-node",
+    "inputs": { "node_version": "22", "artifact_type": "none" }
+  },
+  "deploy": {
+    "workflow": "deploy-spa",
+    "inputs": { "node_version": "22", "build_command": "npm run build", "output_dir": "dist" }
+  },
+  "publish": null
+}

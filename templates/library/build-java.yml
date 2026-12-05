@@ -1,0 +1,100 @@
+name: build-java
+
+on:
+  workflow_call:
+    inputs:
+      java_version:
+        type: string
+        default: "21"
+      build_tool:
+        type: string
+        default: gradle
+      gradle_tasks:
+        type: string
+        default: build
+      maven_goals:
+        type: string
+        default: verify
+      artifact_type:
+        type: string
+        default: none
+      artifact_path:
+        type: string
+        default: build/libs/*.jar
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+          cache: ${{ inputs.build_tool == 'maven' && 'maven' || '' }}
+
+      - if: inputs.build_tool == 'gradle'
+        uses: gradle/actions/setup-gradle@v4
+
+      - if: inputs.build_tool == 'gradle'
+        env:
+          TASKS: ${{ inputs.gradle_tasks }}
+        run: |
+          read -ra gradle_tasks <<<"$TASKS"
+          if [ -x ./gradlew ]; then ./gradlew "${gradle_tasks[@]}"; else gradle "${gradle_tasks[@]}"; fi
+
+      - if: inputs.build_tool == 'maven'
+        env:
+          GOALS: ${{ inputs.maven_goals }}
+        run: |
+          read -ra maven_goals <<<"$GOALS"
+          if [ -x ./mvnw ]; then ./mvnw -B "${maven_goals[@]}"; else mvn -B "${maven_goals[@]}"; fi
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            build/reports/
+            target/surefire-reports/
+            target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - if: inputs.artifact_type == 'image'
+        uses: docker/setup-buildx-action@v3
+
+      - if: inputs.artifact_type == 'image'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: app:${{ steps.version.outputs.version }}
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+
+      - if: inputs.artifact_type == 'image'
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 7
+
+      - if: inputs.artifact_type == 'zip' || inputs.artifact_type == 'jar'
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: ${{ inputs.artifact_path }}
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,15 @@
+{
+  "description": "Container image built from a Dockerfile and published to each environment ECR repository",
+  "default_branching": "trunk",
+  "infrastructure": false,
+  "ecr": true,
+  "build": {
+    "workflow": "build-image",
+    "inputs": { "dockerfile": "Dockerfile", "context": "." }
+  },
+  "deploy": {
+    "workflow": "publish-image",
+    "inputs": {}
+  },
+  "publish": null
+}

@@ -1,0 +1,15 @@
+{
+  "description": ".NET Lambda function packaged as a zip and deployed with a version and alias",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": false,
+  "build": {
+    "workflow": "build-dotnet",
+    "inputs": { "dotnet_version": "8.0.x", "project": "src/Function/Function.csproj", "artifact_type": "zip" }
+  },
+  "deploy": {
+    "workflow": "deploy-lambda",
+    "inputs": { "alias": "live" }
+  },
+  "publish": null
+}

@@ -1,0 +1,40 @@
+name: pull-request
+
+on:
+  pull_request:
+    branches: [${default_branch}]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: pull-request-$${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    uses: ${owner}/${workflows_repo}/.github/workflows/security-scan.yml@${workflows_ref}
+%{ if build != null ~}
+
+  build:
+    uses: ${owner}/${workflows_repo}/.github/workflows/${build.workflow}.yml@${workflows_ref}
+%{ if length(build.inputs) > 0 ~}
+    with:
+%{ for k, v in build.inputs ~}
+      ${k}: "${v}"
+%{ endfor ~}
+%{ endif ~}
+%{ endif ~}
+%{ if has_infra && length(environments) > 0 ~}
+
+  plan:
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${jsonencode(environments)}
+    uses: ${owner}/${workflows_repo}/.github/workflows/tofu-plan.yml@${workflows_ref}
+    with:
+      environment: $${{ matrix.environment }}
+%{ endif ~}

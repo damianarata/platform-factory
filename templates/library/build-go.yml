@@ -1,0 +1,64 @@
+name: build-go
+
+on:
+  workflow_call:
+    inputs:
+      go_version:
+        type: string
+        default: "1.23"
+      main_package:
+        type: string
+        default: ./cmd/server
+      artifact_type:
+        type: string
+        default: none
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go_version }}
+
+      - run: go vet ./...
+      - run: go test -race -coverprofile=coverage.out ./...
+
+      - name: Build
+        env:
+          MAIN_PACKAGE: ${{ inputs.main_package }}
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: go build -trimpath -ldflags="-s -w" -o bin/server "$MAIN_PACKAGE"
+
+      - if: inputs.artifact_type == 'image'
+        uses: docker/setup-buildx-action@v3
+
+      - if: inputs.artifact_type == 'image'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: app:${{ steps.version.outputs.version }}
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+
+      - if: inputs.artifact_type == 'image'
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 7

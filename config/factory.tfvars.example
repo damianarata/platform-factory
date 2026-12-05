@@ -1,0 +1,14 @@
+settings = {
+  github_owner                    = "your-org"
+  factory_app_id                  = 123456
+  default_branch                  = "main"
+  workflows_repository            = "platform-workflows"
+  workflows_repository_visibility = "internal"
+  workflows_ref                   = "main"
+  org_ruleset_enabled             = true
+  required_approvals              = 1
+  aws_region                      = "us-east-1"
+  aws_role_name                   = "platform-factory-apply"
+  state_bucket_prefix             = "platform-factory-tfstate"
+  app_role_prefix                 = "gh"
+}

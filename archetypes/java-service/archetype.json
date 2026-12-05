@@ -1,0 +1,15 @@
+{
+  "description": "Spring Boot service packaged as a container and deployed to ECS Fargate",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": true,
+  "build": {
+    "workflow": "build-java",
+    "inputs": { "java_version": "21", "build_tool": "gradle", "gradle_tasks": "build", "artifact_type": "image" }
+  },
+  "deploy": {
+    "workflow": "deploy-ecs",
+    "inputs": { "container_name": "app" }
+  },
+  "publish": null
+}
