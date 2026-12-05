@@ -1,0 +1,89 @@
+name: plan
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.detect.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: echo "targets=$(scripts/detect-targets.sh "$BASE" "$HEAD")" >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: detect
+    if: needs.detect.outputs.targets != '[]' && vars.FACTORY_APP_ID != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.detect.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/factory-setup
+        with:
+          target: ${{ matrix.target }}
+          mode: plan
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          state-bucket: ${{ vars.FACTORY_STATE_BUCKET }}
+          state-region: ${{ vars.FACTORY_STATE_REGION }}
+          state-account-id: ${{ vars.FACTORY_STATE_ACCOUNT_ID }}
+
+      - name: Plan
+        run: |
+          read -ra var_files <<<"$TF_VAR_FILES"
+          tofu -chdir="$TF_ROOT" plan -input=false -lock=false -no-color -out=tfplan "${var_files[@]}"
+          tofu -chdir="$TF_ROOT" show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
+          tofu -chdir="$TF_ROOT" show -json tfplan > "$RUNNER_TEMP/plan.json"
+
+      - name: Policies
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'allow-destroy') }}
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/plan" -v "$PWD/policies:/policies" \
+            openpolicyagent/conftest:v0.56.0 test /plan/plan.json --policy /policies/plan --no-color
+
+      - name: Render comment
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          {
+            echo "### Factory plan: \`$TARGET\`"
+            echo
+            grep -E '^(Plan:|No changes)' "$RUNNER_TEMP/plan.txt" || true
+            echo
+            echo "<details><summary>Show plan</summary>"
+            echo
+            echo '```'
+            head -c 60000 "$RUNNER_TEMP/plan.txt" 2>/dev/null || echo "Plan failed, see the job log."
+            echo '```'
+            echo "</details>"
+          } > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: factory-plan-${{ matrix.target }}
+          path: ${{ runner.temp }}/comment.md

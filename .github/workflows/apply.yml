@@ -1,0 +1,90 @@
+name: apply
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Apply every target
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      platform: ${{ steps.detect.outputs.platform }}
+      projects: ${{ steps.detect.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        env:
+          BASE: ${{ github.event.before }}
+          FORCE_ALL: ${{ inputs.all || 'false' }}
+        run: |
+          targets=$(scripts/detect-targets.sh "$BASE" "$GITHUB_SHA")
+          echo "platform=$(jq -r 'index("platform") != null' <<<"$targets")" >> "$GITHUB_OUTPUT"
+          echo "projects=$(jq -c 'map(select(. != "platform"))' <<<"$targets")" >> "$GITHUB_OUTPUT"
+
+  platform:
+    needs: detect
+    if: needs.detect.outputs.platform == 'true' && vars.FACTORY_APP_ID != ''
+    runs-on: ubuntu-latest
+    environment: factory
+    concurrency:
+      group: factory-platform
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/factory-setup
+        with:
+          target: platform
+          mode: apply
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          state-bucket: ${{ vars.FACTORY_STATE_BUCKET }}
+          state-region: ${{ vars.FACTORY_STATE_REGION }}
+          state-account-id: ${{ vars.FACTORY_STATE_ACCOUNT_ID }}
+
+      - run: |
+          read -ra var_files <<<"$TF_VAR_FILES"
+          tofu -chdir="$TF_ROOT" apply -input=false -auto-approve -no-color "${var_files[@]}"
+
+  projects:
+    needs: [detect, platform]
+    if: always() && !failure() && !cancelled() && needs.detect.outputs.projects != '[]' && vars.FACTORY_APP_ID != ''
+    runs-on: ubuntu-latest
+    environment: factory
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        target: ${{ fromJSON(needs.detect.outputs.projects) }}
+    concurrency:
+      group: factory-${{ matrix.target }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/factory-setup
+        with:
+          target: ${{ matrix.target }}
+          mode: apply
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          state-bucket: ${{ vars.FACTORY_STATE_BUCKET }}
+          state-region: ${{ vars.FACTORY_STATE_REGION }}
+          state-account-id: ${{ vars.FACTORY_STATE_ACCOUNT_ID }}
+
+      - run: |
+          read -ra var_files <<<"$TF_VAR_FILES"
+          tofu -chdir="$TF_ROOT" apply -input=false -auto-approve -no-color "${var_files[@]}"

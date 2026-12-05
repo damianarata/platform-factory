@@ -1,0 +1,57 @@
+name: validate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  opentofu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.10.6
+          tofu_wrapper: false
+
+      - run: tofu fmt -check -recursive
+
+      - name: Validate roots
+        run: |
+          for root in bootstrap/aws-account platform; do
+            echo "::group::$root"
+            tofu -chdir="$root" init -backend=false -input=false
+            tofu -chdir="$root" validate
+            echo "::endgroup::"
+          done
+
+      - name: Validate project root
+        run: |
+          sample=(-var-file=../config/factory.tfvars.example -var-file=../examples/projects/sample/terraform.tfvars)
+          tofu -chdir=project init -backend=false -input=false "${sample[@]}"
+          tofu -chdir=project validate "${sample[@]}"
+          tofu -chdir=project test "${sample[@]}"
+
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: actionlint
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color \
+            .github/workflows/*.yml templates/library/*.yml
+
+  policies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: |
+          docker run --rm -v "$PWD/policies:/policies" openpolicyagent/conftest:v0.56.0 verify --policy /policies/plan

@@ -1,0 +1,8 @@
+.gradle/
+build/
+target/
+out/
+.idea/
+*.iml
+.terraform/
+.DS_Store

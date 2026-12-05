@@ -1,0 +1,51 @@
+name: publish-maven
+
+on:
+  workflow_call:
+    inputs:
+      java_version:
+        type: string
+        default: "21"
+      build_tool:
+        type: string
+        default: gradle
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+          cache: ${{ inputs.build_tool == 'maven' && 'maven' || '' }}
+
+      - if: inputs.build_tool == 'gradle'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "PACKAGE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "PACKAGE_VERSION=0.0.0-${GITHUB_SHA::12}-SNAPSHOT" >> "$GITHUB_ENV"
+          fi
+
+      - if: inputs.build_tool == 'gradle'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -x ./gradlew ]; then ./gradlew publish -Pversion="$PACKAGE_VERSION"; else gradle publish -Pversion="$PACKAGE_VERSION"; fi
+
+      - if: inputs.build_tool == 'maven'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mvn -B versions:set -DnewVersion="$PACKAGE_VERSION" -DgenerateBackupPoms=false
+          mvn -B deploy -DaltDeploymentRepository="github::https://maven.pkg.github.com/$GITHUB_REPOSITORY"

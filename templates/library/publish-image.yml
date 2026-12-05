@@ -1,0 +1,50 @@
+name: publish-image
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      VERSION: ${{ inputs.version }}
+      REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/artifact
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          image="$REGISTRY/$REPOSITORY:$VERSION"
+          if aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$VERSION" >/dev/null 2>&1; then
+            echo "::notice::$image already exists"
+            exit 0
+          fi
+          docker load -i "$RUNNER_TEMP/artifact/image.tar"
+          docker tag "app:$VERSION" "$image"
+          docker push "$image"
+          echo "Published $image" >> "$GITHUB_STEP_SUMMARY"

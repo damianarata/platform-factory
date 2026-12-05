@@ -1,0 +1,82 @@
+name: deploy-ecs
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      cluster:
+        type: string
+        default: ""
+      service:
+        type: string
+        default: ""
+      container_name:
+        type: string
+        default: app
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version }}
+      CLUSTER: ${{ inputs.cluster || vars.ECS_CLUSTER }}
+      SERVICE: ${{ inputs.service || vars.ECS_SERVICE }}
+      CONTAINER: ${{ inputs.container_name }}
+      REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/artifact
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          image="$REGISTRY/$REPOSITORY:$VERSION"
+          if aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$VERSION" >/dev/null 2>&1; then
+            echo "::notice::$image already exists"
+          else
+            docker load -i "$RUNNER_TEMP/artifact/image.tar"
+            docker tag "app:$VERSION" "$image"
+            docker push "$image"
+          fi
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Roll service
+        run: |
+          if [ -z "$CLUSTER" ] || [ -z "$SERVICE" ]; then
+            echo "::notice::ECS_CLUSTER or ECS_SERVICE is not set for this environment; image pushed, deployment skipped"
+            exit 0
+          fi
+          current=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0].taskDefinition' --output text)
+          aws ecs describe-task-definition --task-definition "$current" --query taskDefinition > "$RUNNER_TEMP/task.json"
+          jq --arg c "$CONTAINER" --arg i "$IMAGE" '
+            .containerDefinitions |= map(if .name == $c then .image = $i else . end)
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+          ' "$RUNNER_TEMP/task.json" > "$RUNNER_TEMP/task-new.json"
+          arn=$(aws ecs register-task-definition --cli-input-json "file://$RUNNER_TEMP/task-new.json" --query 'taskDefinition.taskDefinitionArn' --output text)
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --task-definition "$arn" > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+          echo "Deployed $IMAGE to $CLUSTER/$SERVICE" >> "$GITHUB_STEP_SUMMARY"

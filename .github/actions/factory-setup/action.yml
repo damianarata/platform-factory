@@ -1,0 +1,102 @@
+name: factory-setup
+description: Prepares OpenTofu, GitHub App and AWS web identity credentials for one factory target
+
+inputs:
+  target:
+    description: platform or the name of a folder under projects/
+    required: true
+  mode:
+    description: plan or apply
+    required: true
+  app-id:
+    required: true
+  app-private-key:
+    required: true
+  state-bucket:
+    required: true
+  state-region:
+    required: true
+  state-account-id:
+    required: true
+  apply-role-name:
+    required: false
+    default: platform-factory-apply
+  plan-role-name:
+    required: false
+    default: platform-factory-plan
+  tofu-version:
+    required: false
+    default: 1.10.6
+
+runs:
+  using: composite
+  steps:
+    - uses: opentofu/setup-opentofu@v1
+      with:
+        tofu_version: ${{ inputs.tofu-version }}
+        tofu_wrapper: false
+
+    - id: app-token
+      uses: actions/create-github-app-token@v1
+      with:
+        app-id: ${{ inputs.app-id }}
+        private-key: ${{ inputs.app-private-key }}
+        owner: ${{ github.repository_owner }}
+
+    - name: Resolve target
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        MODE: ${{ inputs.mode }}
+        APPLY_ROLE: ${{ inputs.apply-role-name }}
+        PLAN_ROLE: ${{ inputs.plan-role-name }}
+        STATE_ACCOUNT: ${{ inputs.state-account-id }}
+        APP_TOKEN: ${{ steps.app-token.outputs.token }}
+      run: |
+        if [ "$TARGET" = "platform" ]; then
+          root=platform
+          key=factory/platform.tfstate
+          var_files="-var-file=../config/factory.tfvars"
+        else
+          if [ ! -f "projects/$TARGET/terraform.tfvars" ]; then
+            echo "::error::projects/$TARGET/terraform.tfvars not found"
+            exit 1
+          fi
+          root=project
+          key="factory/projects/$TARGET.tfstate"
+          var_files="-var-file=../config/factory.tfvars -var-file=../projects/$TARGET/terraform.tfvars"
+        fi
+
+        role="$APPLY_ROLE"
+        if [ "$MODE" = "plan" ]; then
+          role="$PLAN_ROLE"
+        fi
+
+        token_file="$RUNNER_TEMP/web-identity-token"
+        curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value > "$token_file"
+
+        {
+          echo "TF_ROOT=$root"
+          echo "TF_STATE_KEY=$key"
+          echo "TF_VAR_FILES=$var_files"
+          echo "TF_VAR_aws_role_name=$role"
+          echo "TF_VAR_web_identity_token_file=$token_file"
+          echo "AWS_ROLE_ARN=arn:aws:iam::$STATE_ACCOUNT:role/$role"
+          echo "AWS_WEB_IDENTITY_TOKEN_FILE=$token_file"
+          echo "AWS_ROLE_SESSION_NAME=platform-factory-$MODE"
+          echo "GITHUB_TOKEN=$APP_TOKEN"
+        } >> "$GITHUB_ENV"
+
+    - name: Init
+      shell: bash
+      env:
+        BUCKET: ${{ inputs.state-bucket }}
+        REGION: ${{ inputs.state-region }}
+      run: |
+        tofu -chdir="$TF_ROOT" init -input=false \
+          -backend-config="bucket=$BUCKET" \
+          -backend-config="key=$TF_STATE_KEY" \
+          -backend-config="region=$REGION" \
+          -backend-config="encrypt=true" \
+          -backend-config="use_lockfile=true"

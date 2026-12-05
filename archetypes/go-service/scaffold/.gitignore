@@ -1,0 +1,4 @@
+bin/
+coverage.out
+.terraform/
+.DS_Store

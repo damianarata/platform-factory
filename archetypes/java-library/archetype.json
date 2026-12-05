@@ -1,0 +1,15 @@
+{
+  "description": "Java library published to GitHub Packages on version tags",
+  "default_branching": "tag-release",
+  "infrastructure": false,
+  "ecr": false,
+  "build": {
+    "workflow": "build-java",
+    "inputs": { "java_version": "21", "build_tool": "gradle", "gradle_tasks": "build", "artifact_type": "none" }
+  },
+  "deploy": null,
+  "publish": {
+    "workflow": "publish-maven",
+    "inputs": { "java_version": "21", "build_tool": "gradle" }
+  }
+}

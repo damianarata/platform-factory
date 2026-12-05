@@ -1,0 +1,15 @@
+{
+  "description": "Python Lambda function managed with uv, packaged as a zip",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": false,
+  "build": {
+    "workflow": "build-python",
+    "inputs": { "python_version": "3.12", "source_dir": "src", "artifact_type": "zip" }
+  },
+  "deploy": {
+    "workflow": "deploy-lambda",
+    "inputs": { "alias": "live" }
+  },
+  "publish": null
+}

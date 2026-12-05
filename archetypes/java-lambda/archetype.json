@@ -1,0 +1,15 @@
+{
+  "description": "Java Lambda function packaged as a zip and deployed with a version and alias",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": false,
+  "build": {
+    "workflow": "build-java",
+    "inputs": { "java_version": "21", "build_tool": "gradle", "gradle_tasks": "build buildZip", "artifact_type": "zip", "artifact_path": "build/distributions/*.zip" }
+  },
+  "deploy": {
+    "workflow": "deploy-lambda",
+    "inputs": { "alias": "live" }
+  },
+  "publish": null
+}

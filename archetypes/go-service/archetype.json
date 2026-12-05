@@ -1,0 +1,15 @@
+{
+  "description": "Go HTTP service built as a static binary in a distroless image, deployed to ECS Fargate",
+  "default_branching": "trunk",
+  "infrastructure": true,
+  "ecr": true,
+  "build": {
+    "workflow": "build-go",
+    "inputs": { "go_version": "1.23", "main_package": "./cmd/server", "artifact_type": "image" }
+  },
+  "deploy": {
+    "workflow": "deploy-ecs",
+    "inputs": { "container_name": "app" }
+  },
+  "publish": null
+}

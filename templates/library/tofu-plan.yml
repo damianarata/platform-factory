@@ -1,0 +1,89 @@
+name: tofu-plan
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      working_directory:
+        type: string
+        default: infrastructure
+      tofu_version:
+        type: string
+        default: 1.10.6
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      WORKING_DIRECTORY: ${{ inputs.working_directory }}
+      TARGET: ${{ toJSON(fromJSON(vars.PLAN_TARGETS)[inputs.environment]) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: target
+        run: |
+          {
+            echo "role_arn=$(jq -r .role_arn <<<"$TARGET")"
+            echo "region=$(jq -r .region <<<"$TARGET")"
+            echo "bucket=$(jq -r .bucket <<<"$TARGET")"
+            echo "key=$(jq -r .key <<<"$TARGET")"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ steps.target.outputs.role_arn }}
+          aws-region: ${{ steps.target.outputs.region }}
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ inputs.tofu_version }}
+          tofu_wrapper: false
+
+      - name: Init
+        env:
+          BUCKET: ${{ steps.target.outputs.bucket }}
+          KEY: ${{ steps.target.outputs.key }}
+          REGION: ${{ steps.target.outputs.region }}
+        run: |
+          tofu -chdir="$WORKING_DIRECTORY" init -input=false \
+            -backend-config="bucket=$BUCKET" \
+            -backend-config="key=$KEY" \
+            -backend-config="region=$REGION" \
+            -backend-config="use_lockfile=true"
+
+      - name: Plan
+        run: |
+          args=(-input=false -lock=false -no-color -var "environment=$ENVIRONMENT" -out=tfplan)
+          if [ -f "$WORKING_DIRECTORY/environments/$ENVIRONMENT.tfvars" ]; then
+            args+=(-var-file="environments/$ENVIRONMENT.tfvars")
+          fi
+          tofu -chdir="$WORKING_DIRECTORY" plan "${args[@]}"
+          tofu -chdir="$WORKING_DIRECTORY" show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
+
+      - name: Render comment
+        run: |
+          {
+            echo "### OpenTofu plan: \`$ENVIRONMENT\`"
+            echo
+            echo "<details><summary>Show plan</summary>"
+            echo
+            echo '```'
+            head -c 60000 "$RUNNER_TEMP/plan.txt"
+            echo '```'
+            echo "</details>"
+          } > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: tofu-plan-${{ inputs.environment }}
+          path: ${{ runner.temp }}/comment.md

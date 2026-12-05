@@ -1,0 +1,81 @@
+name: deploy-spa
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        default: ""
+      node_version:
+        type: string
+        default: "22"
+      build_command:
+        type: string
+        default: npm run build
+      output_dir:
+        type: string
+        default: dist
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      BUCKET: ${{ vars.SPA_BUCKET }}
+      DISTRIBUTION: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+      OUTPUT_DIR: ${{ inputs.output_dir }}
+    steps:
+      - id: check
+        run: |
+          if [ -z "$BUCKET" ]; then
+            echo "::notice::SPA_BUCKET is not set for this environment; deployment skipped"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Build for environment
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+          BUILD_COMMAND: ${{ inputs.build_command }}
+        run: |
+          while IFS= read -r line; do
+            export "${line?}"
+          done < <(jq -r 'to_entries[] | select(.key | startswith("VITE_")) | "\(.key)=\(.value)"' <<<"$VARS_JSON")
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          bash -c "$BUILD_COMMAND"
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Sync
+        run: |
+          aws s3 sync "$OUTPUT_DIR" "s3://$BUCKET" --delete --exclude index.html --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp "$OUTPUT_DIR/index.html" "s3://$BUCKET/index.html" --cache-control "no-cache"
+          if [ -n "$DISTRIBUTION" ]; then
+            aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/index.html" > /dev/null
+          fi
+          echo "Deployed to s3://$BUCKET" >> "$GITHUB_STEP_SUMMARY"

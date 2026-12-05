@@ -1,0 +1,85 @@
+name: build-dotnet
+
+on:
+  workflow_call:
+    inputs:
+      dotnet_version:
+        type: string
+        default: 8.0.x
+      project:
+        type: string
+        required: true
+      artifact_type:
+        type: string
+        default: none
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ inputs.dotnet_version }}
+
+      - name: Test
+        run: |
+          git ls-files '*Tests.csproj' | while read -r project; do
+            dotnet test "$project" -c Release --collect:"XPlat Code Coverage" --results-directory "$RUNNER_TEMP/test-results"
+          done
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish
+        if: inputs.artifact_type != 'none'
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: dotnet publish "$PROJECT" -c Release -o out
+
+      - if: inputs.artifact_type == 'zip'
+        run: |
+          cd out
+          zip -qr "$RUNNER_TEMP/function.zip" .
+
+      - if: inputs.artifact_type == 'zip'
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/function.zip
+          retention-days: 7
+
+      - if: inputs.artifact_type == 'image'
+        uses: docker/setup-buildx-action@v3
+
+      - if: inputs.artifact_type == 'image'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: app:${{ steps.version.outputs.version }}
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+
+      - if: inputs.artifact_type == 'image'
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 7
