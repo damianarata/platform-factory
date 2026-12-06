@@ -298,7 +298,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
             <div class="chip warn"><b>infrastructure/ root</b><em>OpenTofu, applied before each deploy</em></div>
             <div class="chip warn"><b>ECS, Lambda, S3 + CloudFront</b><em>created by the team, targeted by the pipeline</em></div>
             <div class="chip warn"><b>Application code</b><em>buildable, tested starter per archetype</em></div>
-            <div class="chip off"><b>Shared networking, landing zone</b><em>account vending, VPCs</em></div>
+            <div class="chip off"><b>Shared networking, landing zone</b><em>see the account factory and network hub templates</em></div>
           </div>
         </div>
         <div class="plane">
@@ -421,7 +421,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           <ul class="not">
             <li><b>Not a runtime platform.</b> It creates pipelines and permissions, not clusters, functions or buckets. Teams declare those in <code>infrastructure/</code>, and deploy steps are skipped with a notice until they exist, so the first release is still green.</li>
             <li><b>Not a portal.</b> The interface is a file and a pull request. A developer portal can read and write the same files later.</li>
-            <li><b>Not a landing zone.</b> AWS accounts are an input. Account vending and shared networking live elsewhere.</li>
+            <li><b>Not a landing zone.</b> AWS accounts are an input. Account vending and shared networking live in <a href="https://github.com/damianarata/aws-account-factory-template">aws-account-factory-template</a> and <a href="https://github.com/damianarata/aws-network-hub-template">aws-network-hub-template</a>; shared modules in <a href="https://github.com/damianarata/terraform-modules-monorepo-template">terraform-modules-monorepo-template</a>. See <a href="https://github.com/damianarata/platform-factory/blob/main/docs/ecosystem.md">how they fit together</a>.</li>
             <li><b>Not an observability stack.</b> It reports drift; logs, metrics and alerts belong to your monitoring tools.</li>
           </ul>
         </div>
@@ -525,6 +525,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           <a href="https://github.com/damianarata/platform-factory/blob/main/docs/configuration.md"><b>Configuration reference</b><span>Settings, project files, profiles and validation rules.</span></a>
           <a href="https://github.com/damianarata/platform-factory/blob/main/docs/archetypes.md"><b>Archetypes</b><span>The manifest format and how to add one.</span></a>
           <a href="https://github.com/damianarata/platform-factory/blob/main/docs/delivery.md"><b>Delivery</b><span>Generated workflows, promotion and deployment conventions.</span></a>
+          <a href="https://github.com/damianarata/platform-factory/blob/main/docs/ecosystem.md"><b>Sibling templates</b><span>Adoption order with the account factory, network hub and modules monorepo.</span></a>
         </div>
       </div>
     </div>

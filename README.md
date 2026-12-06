@@ -28,6 +28,26 @@ flowchart LR
 | `bootstrap/aws-account/` | Run once per AWS account: GitHub OIDC provider, state bucket, factory plan and apply roles. |
 | `.github/workflows/` | The factory's own pipeline: `validate`, `plan` on pull requests, `apply` on merge, scheduled `drift`. |
 
+## Where it fits
+
+platform-factory takes AWS accounts as input. Three sibling templates cover the rest, in this order:
+
+1. [aws-account-factory-template](https://github.com/damianarata/aws-account-factory-template) creates the accounts (Control Tower, AFT, OUs, SCPs, IAM Identity Center).
+2. [aws-network-hub-template](https://github.com/damianarata/aws-network-hub-template) builds the network hub in the Network account; workload VPCs attach with its `modules/spoke-vpc`.
+3. `bootstrap/aws-account` of this repository runs in each workload account, then projects create teams, repositories and pipelines.
+4. [terraform-modules-monorepo-template](https://github.com/damianarata/terraform-modules-monorepo-template) holds versioned modules that the teams' `infrastructure/` roots consume.
+
+```mermaid
+flowchart LR
+  AF[account factory] --> NH[network hub]
+  AF -->|account IDs| PF[platform-factory]
+  NH -->|Transit Gateway, IPAM| SP[spoke VPCs in infrastructure/]
+  PF --> SP
+  MM[modules monorepo] -->|pinned module tags| SP
+```
+
+See [Working with the sibling templates](docs/ecosystem.md).
+
 ## Archetypes
 
 | Archetype | Build | Artifact | Deploy |
@@ -82,6 +102,7 @@ See [examples/projects/sample](examples/projects/sample/terraform.tfvars) for ev
 - [Configuration reference](docs/configuration.md): `settings`, project files, profiles and validation rules.
 - [Archetypes](docs/archetypes.md): the manifest format and how to add a new archetype.
 - [Delivery](docs/delivery.md): generated workflows, promotion strategies, environment variables and deployment conventions.
+- [Working with the sibling templates](docs/ecosystem.md): adoption order with the account factory, network hub and modules monorepo, and what each one produces and consumes.
 
 ## Requirements
 

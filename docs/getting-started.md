@@ -2,6 +2,8 @@
 
 This guide turns the template into a working instance. Everything below happens once per instance, except step 6.
 
+The AWS accounts must already exist. If you also use the account factory and network hub templates, see [Working with the sibling templates](ecosystem.md) for the order.
+
 ## 1. Create the instance repository
 
 Create a repository from this template inside the GitHub organization the factory will manage, for example `your-org/platform-factory`.
