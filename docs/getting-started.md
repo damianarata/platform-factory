@@ -4,7 +4,9 @@ This guide turns the template into a working instance. Everything below happens 
 
 ## 1. Create the instance repository
 
-Create a repository from this template inside the GitHub organization the factory will manage, for example `your-org/platform-factory`. Keep it private or internal.
+Create a repository from this template inside the GitHub organization the factory will manage, for example `your-org/platform-factory`.
+
+The instance repository **must be private**. Its workflows hold the GitHub App key, which can administer the whole organization, and any branch can run a modified workflow on a pull request. Grant write access only to the platform team; everyone else contributes through pull requests from forks or with read access.
 
 ## 2. Create the factory GitHub App
 
@@ -54,7 +56,7 @@ Repository variables:
 | `FACTORY_STATE_REGION` | Region of that bucket |
 | `FACTORY_STATE_ACCOUNT_ID` | Account that holds the factory state |
 
-Repository secret `FACTORY_APP_PRIVATE_KEY` with the App private key.
+Repository secret `FACTORY_APP_PRIVATE_KEY` with the App private key. Anyone with write access to the instance repository can use it from a pull request branch, which is why write access is limited to the platform team (see step 1).
 
 An environment named `factory` with required reviewers and a deployment branch policy limited to `main`. Every apply waits for this approval.
 
